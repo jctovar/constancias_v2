@@ -44,10 +44,10 @@
 **Interfaces:**
 - Produces: `config('constancias.public_base_url')` (string, por defecto `env('CONSTANCIAS_PUBLIC_BASE_URL', env('APP_URL'))`), conexión `legacy` (MySQL, variables `LEGACY_DB_*`).
 
-- [ ] **Step 1:** Instalar Laravel 13 en la raíz (sin borrar `docs/`, `PLAN.md`, `CLAUDE.md`), Filament 5 (`filament/filament`), `mpdf/mpdf` y Pest.
-- [ ] **Step 2:** Configurar locale `es_MX`, zona horaria, conexión `legacy`, `QUEUE_CONNECTION=database` y `config/constancias.php`.
-- [ ] **Step 3:** Test `tests/Feature/SmokeTest.php::test_home_redirects_to_panel_login` y ejecutar `php artisan test` → PASS.
-- [ ] **Step 4:** Commit `chore: scaffold laravel 13 + filament 5`.
+- [x] **Step 1:** Instalar Laravel 13 en la raíz (sin borrar `docs/`, `PLAN.md`, `CLAUDE.md`), Filament 5 (`filament/filament`), `mpdf/mpdf` y Pest.
+- [x] **Step 2:** Configurar locale `es_MX`, zona horaria, conexión `legacy`, `QUEUE_CONNECTION=database` y `config/constancias.php`.
+- [x] **Step 3:** Test `tests/Feature/SmokeTest.php::test_home_redirects_to_panel_login` y ejecutar `php artisan test` → PASS.
+- [x] **Step 4:** Commit `chore: scaffold laravel 13 + filament 5`.
 
 ### Task 2: Migraciones, modelos y enums
 
@@ -59,10 +59,10 @@
 - Produces: `Role{Admin,User}`; `EventKind{Certificate=1,Recognition=2,Degree=3}` (valores iguales a `event_options` viejo); `DeliveryStatus{Pending,Sent,Failed}`. Relaciones: `Event::user()`, `Event::signers()`, `Event::certificates()`, `Certificate::event()`, `Certificate::deliveries()`, `Signer::events()`. `certificates.folio` único (string 50); índices en `recipient_email` y `recipient_name`. `users.legacy_id` nullable único.
 
 - [x] **Step 1:** Esquema confirmado contra el volcado (ver spec §5 «Hallazgos»).
-- [ ] **Step 2:** Tests: `test_certificate_folio_is_unique`, `test_deleting_event_cascades_certificates`, `test_event_kind_values_match_legacy`.
-- [ ] **Step 3:** Escribir migraciones, modelos, enums y factories (`folio` por defecto con `Str::uuid()`).
-- [ ] **Step 4:** `php artisan test --filter=SchemaTest` → PASS.
-- [ ] **Step 5:** Commit `feat: schema, models, enums`.
+- [x] **Step 2:** Tests: `test_certificate_folio_is_unique`, `test_deleting_event_cascades_certificates`, `test_event_kind_values_match_legacy`.
+- [x] **Step 3:** Escribir migraciones, modelos, enums y factories (`folio` por defecto con `Str::uuid()`).
+- [x] **Step 4:** `php artisan test --filter=SchemaTest` → PASS.
+- [x] **Step 5:** Commit `feat: schema, models, enums`.
 
 ### Task 3: Autenticación, roles y políticas
 
@@ -73,10 +73,10 @@
 **Interfaces:**
 - Produces: `User::isAdmin(): bool`. Login por email/contraseña en el panel; `canAccessPanel` exige `is_active`. Política: `user` solo ve/edita eventos con `user_id` propio y constancias de ellos; solo `admin` gestiona usuarios.
 
-- [ ] **Step 1:** Tests: `test_md5_password_logs_in_and_is_rehashed_to_bcrypt`, `test_inactive_user_with_correct_md5_cannot_login_and_hash_unchanged`, `test_user_cannot_view_other_users_event`, `test_non_admin_cannot_access_users_resource`. Fallan.
-- [ ] **Step 2:** Implementar el rehash: si `password` no empieza con `$2y$` y `md5($input) === password`, autenticar y guardar `Hash::make($input)`.
-- [ ] **Step 3:** Implementar políticas y `canAccessPanel`; tests → PASS.
-- [ ] **Step 4:** Commit `feat: auth with legacy md5 upgrade, roles and policies`.
+- [x] **Step 1:** Tests: `test_md5_password_logs_in_and_is_rehashed_to_bcrypt`, `test_inactive_user_with_correct_md5_cannot_login_and_hash_unchanged`, `test_user_cannot_view_other_users_event`, `test_non_admin_cannot_access_users_resource`. Fallan.
+- [x] **Step 2:** Implementar el rehash: si `password` no empieza con `$2y$` y `md5($input) === password`, autenticar y guardar `Hash::make($input)`.
+- [x] **Step 3:** Implementar políticas y `canAccessPanel`; tests → PASS.
+- [x] **Step 4:** Commit `feat: auth with legacy md5 upgrade, roles and policies`.
 
 ### Task 4: Comando de importación del histórico
 
@@ -87,10 +87,10 @@
 - Consumes: modelos y enums de Task 2; conexión `legacy` de Task 1. Los tests del importador siembran tablas `legacy_*` en SQLite en memoria (prefijo `legacy_` en la conexión de test). `users.password` tiene cast `hashed`: el importador debe insertar con el query builder para copiar el MD5 sin rehashearlo.
 - Produces: `php artisan constancias:import-legacy {--dry-run}`; `LegacyImporter::run(bool $dryRun): array` devuelve conteos `['users'=>n,'events'=>n,'signers'=>n,'certificates'=>n,'deliveries'=>n]`. Idempotente: clave `legacy_id` por tabla; correr dos veces no duplica.
 
-- [ ] **Step 1:** Tests con una base `legacy` SQLite en memoria sembrada con filas viejas: `test_imports_all_tables_with_same_counts`, `test_folio_is_preserved_verbatim`, `test_orphan_certificates_go_to_placeholder_event`, `test_event_with_unknown_owner_goes_to_admin`, `test_pivot_rows_with_missing_side_are_skipped_and_reported`, `test_non_md5_password_is_not_imported_as_valid_hash`, `test_emails_are_trimmed_and_invalid_ones_kept`, `test_second_run_does_not_duplicate`, `test_notified_certificate_gets_one_sent_delivery_with_attempts_equal_to_old_counter`, `test_md5_hash_is_copied_verbatim`, `test_dry_run_writes_nothing`.
-- [ ] **Step 2:** Implementar mapeo de columnas según spec §5 (`event_options`→`EventKind`, `event_footer==1`→`footer_dark`, `event_send=='Envio programado'`→`auto_send`, `account_status`→`is_active`, `role_id`→`Role`). El comando imprime una tabla de conteos origen vs destino y falla (exit 1) si no coinciden.
-- [ ] **Step 3:** Tests → PASS.
-- [ ] **Step 4:** Commit `feat: legacy import command`.
+- [x] **Step 1:** Tests con una base `legacy` SQLite en memoria sembrada con filas viejas: `test_imports_all_tables_with_same_counts`, `test_folio_is_preserved_verbatim`, `test_orphan_certificates_go_to_placeholder_event`, `test_event_with_unknown_owner_goes_to_admin`, `test_pivot_rows_with_missing_side_are_skipped_and_reported`, `test_non_md5_password_is_not_imported_as_valid_hash`, `test_emails_are_trimmed_and_invalid_ones_kept`, `test_second_run_does_not_duplicate`, `test_notified_certificate_gets_one_sent_delivery_with_attempts_equal_to_old_counter`, `test_md5_hash_is_copied_verbatim`, `test_dry_run_writes_nothing`.
+- [x] **Step 2:** Implementar mapeo de columnas según spec §5 (`event_options`→`EventKind`, `event_footer==1`→`footer_dark`, `event_send=='Envio programado'`→`auto_send`, `account_status`→`is_active`, `role_id`→`Role`). El comando imprime una tabla de conteos origen vs destino y falla (exit 1) si no coinciden.
+- [x] **Step 3:** Tests → PASS.
+- [x] **Step 4:** Commit `feat: legacy import command`.
 
 ### Task 5: Recursos Firmas, Usuarios y Eventos
 
@@ -101,9 +101,9 @@
 - Consumes: políticas de Task 3.
 - Produces: `EventResource` con campos nombre, fecha, correo de contacto, texto (editor rico), plantilla (select de imágenes en `storage/app/templates`), pie oscuro, tipo, envío programado, firmantes (multiselect), y `user_id` fijado al usuario actual cuando no es admin; acción de fila “Constancias” que lleva a la tabla de constancias filtrada por evento (Task 8).
 
-- [ ] **Step 1:** Tests Livewire: `test_user_sees_only_own_events`, `test_admin_sees_all_events_and_owner_column`, `test_event_requires_name_date_email`, `test_user_event_gets_current_user_id`.
-- [ ] **Step 2:** Implementar recursos con etiquetas en español (las de `displayAs` del sistema viejo).
-- [ ] **Step 3:** Tests → PASS. Commit `feat: events, signers and users resources`.
+- [x] **Step 1:** Tests Livewire: `test_user_sees_only_own_events`, `test_admin_sees_all_events_and_owner_column`, `test_event_requires_name_date_email`, `test_user_event_gets_current_user_id`.
+- [x] **Step 2:** Implementar recursos con etiquetas en español (las de `displayAs` del sistema viejo).
+- [x] **Step 3:** Tests → PASS. Commit `feat: events, signers and users resources`.
 
 ### Task 6: Importación de participantes por CSV
 
