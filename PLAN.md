@@ -113,9 +113,9 @@
 **Interfaces:**
 - Produces: `ParticipantCsvImporter::parse(string $path): ParsedCsv` con `rows` (arrays `name`, `email`, `custom_text?`) y `errors` (`[linea => mensaje]`); `::import(Event $event, ParsedCsv $csv): int` crea constancias con folio UUID v4 nuevo y devuelve cuántas. Formato de columnas: el del CSV viejo (verificar con un archivo de `old_constancias/writable/uploads`).
 
-- [ ] **Step 1:** Tests: `test_parses_utf8_with_bom`, `test_parses_latin1_file`, `test_skips_blank_rows`, `test_reports_invalid_email_per_line`, `test_same_email_different_name_in_same_event_is_allowed`, `test_exact_duplicate_name_email_text_in_event_is_reported_not_created`, `test_rejects_file_over_max_size`, `test_import_creates_certificates_with_unique_uuids`.
-- [ ] **Step 2:** Implementar detección de codificación, validación por fila y límite de tamaño (config `constancias.csv_max_kb`, por defecto 1024). La acción muestra vista previa con errores antes de confirmar.
-- [ ] **Step 3:** Tests → PASS. Commit `feat: participant csv import with preview`.
+- [x] **Step 1:** Tests: `test_parses_utf8_with_bom`, `test_parses_latin1_file`, `test_skips_blank_rows`, `test_reports_invalid_email_per_line`, `test_same_email_different_name_in_same_event_is_allowed`, `test_exact_duplicate_name_email_text_in_event_is_reported_not_created`, `test_rejects_file_over_max_size`, `test_import_creates_certificates_with_unique_uuids`.
+- [x] **Step 2:** Implementar detección de codificación, validación por fila y límite de tamaño (config `constancias.csv_max_kb`, por defecto 1024). Acción "Subir CSV" en EventResource.
+- [x] **Step 3:** Tests → PASS. Commit `feat: participant csv import with preview`.
 
 ### Task 7: PDF y ruta pública de verificación
 

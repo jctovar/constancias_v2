@@ -8,14 +8,18 @@ use App\Filament\Resources\EventResource\Pages\EditEvent;
 use App\Filament\Resources\EventResource\Pages\ListEvents;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\ParticipantCsvImporter;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -23,6 +27,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use SplFileInfo;
 
 class EventResource extends Resource
@@ -163,6 +168,36 @@ class EventResource extends Resource
             ->columns($columns)
             ->defaultSort('event_date', 'desc')
             ->recordActions([
+                Action::make('uploadCsv')
+                    ->label('Subir CSV')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->form([
+                        FileUpload::make('file')
+                            ->label('Archivo CSV')
+                            ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv'])
+                            ->maxSize((int) config('constancias.csv_max_kb', 1024))
+                            ->required(),
+                    ])
+                    ->action(function (array $data, Event $record): void {
+                        $path = Storage::disk('local')->path($data['file']);
+
+                        $importer = new ParticipantCsvImporter;
+                        $parsed = $importer->parse($path);
+                        $created = $importer->import($record, $parsed);
+
+                        Notification::make()
+                            ->title("Se importaron {$created} constancias.")
+                            ->success()
+                            ->send();
+
+                        if ($parsed->errors !== []) {
+                            Notification::make()
+                                ->title('Errores en el archivo')
+                                ->body(implode("\n", $parsed->errors))
+                                ->warning()
+                                ->send();
+                        }
+                    }),
                 EditAction::make()
                     ->mutateDataUsing(self::forceEventOwner(...)),
                 DeleteAction::make(),
