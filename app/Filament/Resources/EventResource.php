@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\EventKind;
 use App\Filament\Resources\EventResource\Pages\CreateEvent;
 use App\Filament\Resources\EventResource\Pages\EditEvent;
 use App\Filament\Resources\EventResource\Pages\ListEvents;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\CertificateDispatcher;
 use App\Services\ParticipantCsvImporter;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -168,6 +170,21 @@ class EventResource extends Resource
             ->columns($columns)
             ->defaultSort('event_date', 'desc')
             ->recordActions([
+                Action::make('sendPending')
+                    ->label('Enviar pendientes')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->action(function (Event $record): void {
+                        $dispatcher = app(CertificateDispatcher::class);
+
+                        foreach ($record->certificates()->whereDoesntHave('deliveries', fn ($q) => $q->where('status', DeliveryStatus::Sent))->get() as $certificate) {
+                            $dispatcher->queue($certificate, auth()->user());
+                        }
+
+                        Notification::make()
+                            ->title('Constancias pendientes encoladas.')
+                            ->success()
+                            ->send();
+                    }),
                 Action::make('uploadCsv')
                     ->label('Subir CSV')
                     ->icon('heroicon-o-arrow-up-tray')

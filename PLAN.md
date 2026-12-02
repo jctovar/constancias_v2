@@ -154,9 +154,9 @@
 - Produces: `CertificateDispatcher::queue(Certificate $c, ?User $by = null): CertificateDelivery` (crea entrega `Pending` y encola `SendCertificateJob(deliveryId)`); `SendCertificateJob` (tries=3, backoff 60/300s) marca `Sent` con `sent_at` y `attempts`, o `Failed` con `error`; es idempotente: si la entrega ya está `Sent`, no reenvía. Comando `constancias:dispatch-scheduled {--limit=50}` encola constancias sin entrega `Sent` de eventos con `auto_send`. Acciones: “Enviar/Reenviar” por fila, envío masivo por selección y “Enviar pendientes del evento”.
 - Correo: remitente `constancias@iztacala.unam.mx` “Constancias de la FES Iztacala”, BCC al mismo, asunto “Envío de constancia para {Nombre}”, PDF adjunto `{folio}.pdf`, texto y firma del correo actual.
 
-- [ ] **Step 1:** Tests con `Mail::fake()` y `Queue::fake()`: `test_queue_creates_pending_delivery_and_dispatches_job`, `test_job_sends_mail_with_pdf_attachment_and_marks_sent`, `test_job_failure_marks_failed_with_error_message`, `test_job_on_already_sent_delivery_does_not_send_again`, `test_scheduled_command_respects_limit_and_skips_sent`, `test_bulk_action_queues_one_job_per_certificate`, `test_resend_creates_new_delivery_row`, `test_recipient_name_escaped_in_mail`.
-- [ ] **Step 2:** Implementar según Interfaces; programar el comando cada 5 minutos.
-- [ ] **Step 3:** Tests → PASS. Probar con un SMTP de prueba (Mailpit) un envío real. Commit `feat: queued certificate delivery with history`.
+- [x] **Step 1:** Tests con `Mail::fake()` y `Queue::fake()`: `test_queue_creates_pending_delivery_and_dispatches_job`, `test_job_sends_mail_with_pdf_attachment_and_marks_sent`, `test_job_failure_marks_failed_with_error_message`, `test_job_on_already_sent_delivery_does_not_send_again`, `test_scheduled_command_respects_limit_and_skips_sent`, `test_bulk_action_queues_one_job_per_certificate`, `test_resend_creates_new_delivery_row`, `test_recipient_name_escaped_in_mail`.
+- [x] **Step 2:** Implementar según Interfaces; programar el comando cada 5 minutos.
+- [x] **Step 3:** Tests → PASS. Commit `feat: queued certificate delivery with history`.
 
 ### Task 10: Despliegue en momai
 

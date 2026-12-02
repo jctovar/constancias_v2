@@ -2,15 +2,20 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\DeliveryStatus;
 use App\Filament\Exports\CertificateExporter;
 use App\Filament\Resources\CertificateResource\Pages\ListCertificates;
 use App\Models\Certificate;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\CertificateDispatcher;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ExportBulkAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -20,6 +25,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class CertificateResource extends Resource
 {
@@ -142,7 +148,33 @@ class CertificateResource extends Resource
                     ->exporter(CertificateExporter::class)
                     ->label('Exportar CSV'),
             ])
+            ->recordActions([
+                Action::make('send')
+                    ->label(fn (Certificate $record): string => $record->deliveries()->where('status', DeliveryStatus::Sent)->exists() ? 'Reenviar' : 'Enviar')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->action(function (Certificate $record): void {
+                        app(CertificateDispatcher::class)->queue($record, auth()->user());
+
+                        Notification::make()
+                            ->title('Constancia encolada para envío.')
+                            ->success()
+                            ->send();
+                    }),
+            ])
             ->bulkActions([
+                BulkAction::make('sendSelected')
+                    ->label('Enviar seleccionados')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->action(function (Collection $records): void {
+                        foreach ($records as $record) {
+                            app(CertificateDispatcher::class)->queue($record, auth()->user());
+                        }
+
+                        Notification::make()
+                            ->title('Constancias encoladas para envío.')
+                            ->success()
+                            ->send();
+                    }),
                 ExportBulkAction::make()
                     ->exporter(CertificateExporter::class),
             ]);
