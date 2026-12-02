@@ -31,3 +31,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Datos personales del sistema viejo: nunca al repo
+/docs/*.sql
+*.sql

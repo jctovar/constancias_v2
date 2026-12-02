@@ -14,19 +14,19 @@
 
 - PHP 8.4, Laravel 13, Filament 5, MySQL de momai (132.247.85.197). Repo: https://github.com/jctovar/constancias_v2
 - Interfaz y mensajes en español (México): `APP_LOCALE=es_MX`, zona horaria `America/Mexico_City`.
-- Nunca alterar un UUID de constancia ya emitido; la ruta pública `GET /certificate/pdf/{uuid}` debe seguir existiendo.
+- Nunca alterar el folio de una constancia ya emitida (los existentes son números de 17-18 dígitos, no UUID; las nuevas usan UUID v4); la ruta pública `GET /certificate/pdf/{folio}` debe seguir existiendo.
 - El PDF conserva la apariencia actual (Letter horizontal, mismos textos, QR de pie, QR vCard por firmante).
 - Roles: `admin` ve todo; `user` solo sus eventos (política de Laravel, no condicionales en vistas).
 - Contraseñas con bcrypt; los MD5 heredados se rehashean al primer login exitoso.
 - Cola con driver `database`. Sin Redis.
 - Secretos solo en `.env`; nunca en el repo.
 - No portar `Certificate_org.php`, `Examples.php`, GroceryCrud ni vistas de ejemplo.
-- Esquema de la sección 5 del spec es inferido; se ajusta contra el volcado real antes de escribir migraciones (Task 2).
+- El volcado real está en `docs/constancias.sql` (ignorado por git; contiene datos personales y hashes, nunca subirlo ni imprimir filas). El esquema del spec §5 ya está verificado contra él.
 
 ## Review Focus
 
-1. CSV de participantes con BOM, codificación Latin-1, filas vacías, correos repetidos o inválidos: se rechazan con mensaje por fila, nunca error 500 (Task 6).
-2. UUID inexistente o con formato inválido en la ruta pública: 404 genérico idéntico en ambos casos (Task 7).
+1. CSV de participantes con BOM, codificación Latin-1, filas vacías, duplicados exactos o correos inválidos: se rechazan con mensaje por fila, nunca error 500 (Task 6).
+2. Folio inexistente o con formato extraño en la ruta pública: 404 genérico idéntico en ambos casos; el rate limit frena la enumeración de folios numéricos consecutivos (Task 7).
 3. Evento sin plantilla (`template` vacío), sin firmantes o sin texto: el PDF se genera con plantilla `estandar.jpg` y sin tabla de firmas (Task 7).
 4. Nombres o textos con `<`, `&` o comillas en el PDF y el correo: se escapan, excepto el cuerpo del evento (HTML del editor) (Tasks 7, 9).
 5. Reintento de un job de correo tras fallo parcial: no genera dos envíos `sent` para la misma entrega (Task 9).
@@ -55,11 +55,11 @@
 - Modify: `app/Models/User.php`
 
 **Interfaces:**
-- Produces: `Role{Admin,User}`; `EventKind{Certificate=1,Recognition=2,Degree=3}` (valores iguales a `event_options` viejo); `DeliveryStatus{Pending,Sent,Failed}`. Relaciones: `Event::user()`, `Event::signers()`, `Event::certificates()`, `Certificate::event()`, `Certificate::deliveries()`, `Signer::events()`. `certificates.uuid` único; índices en `recipient_email` y `recipient_name`. `users.legacy_id` nullable único.
+- Produces: `Role{Admin,User}`; `EventKind{Certificate=1,Recognition=2,Degree=3}` (valores iguales a `event_options` viejo); `DeliveryStatus{Pending,Sent,Failed}`. Relaciones: `Event::user()`, `Event::signers()`, `Event::certificates()`, `Certificate::event()`, `Certificate::deliveries()`, `Signer::events()`. `certificates.folio` único (string 50); índices en `recipient_email` y `recipient_name`. `users.legacy_id` nullable único.
 
-- [ ] **Step 1:** Obtener el volcado real de la base vieja (pendiente del usuario) y confirmar columnas contra la tabla del spec §5; ajustar este task si difieren.
-- [ ] **Step 2:** Tests: `test_certificate_uuid_is_unique`, `test_deleting_event_cascades_certificates`, `test_event_kind_values_match_legacy`.
-- [ ] **Step 3:** Escribir migraciones, modelos, enums y factories (`uuid` por defecto con `Str::uuid()`).
+- [x] **Step 1:** Esquema confirmado contra el volcado (ver spec §5 «Hallazgos»).
+- [ ] **Step 2:** Tests: `test_certificate_folio_is_unique`, `test_deleting_event_cascades_certificates`, `test_event_kind_values_match_legacy`.
+- [ ] **Step 3:** Escribir migraciones, modelos, enums y factories (`folio` por defecto con `Str::uuid()`).
 - [ ] **Step 4:** `php artisan test --filter=SchemaTest` → PASS.
 - [ ] **Step 5:** Commit `feat: schema, models, enums`.
 
@@ -86,7 +86,7 @@
 - Consumes: modelos y enums de Task 2; conexión `legacy` de Task 1.
 - Produces: `php artisan constancias:import-legacy {--dry-run}`; `LegacyImporter::run(bool $dryRun): array` devuelve conteos `['users'=>n,'events'=>n,'signers'=>n,'certificates'=>n,'deliveries'=>n]`. Idempotente: clave `legacy_id` por tabla; correr dos veces no duplica.
 
-- [ ] **Step 1:** Tests con una base `legacy` SQLite en memoria sembrada con filas viejas: `test_imports_all_tables_with_same_counts`, `test_uuid_is_preserved`, `test_second_run_does_not_duplicate`, `test_notified_certificates_get_one_sent_delivery_with_null_sent_at`, `test_md5_hash_is_copied_verbatim`, `test_dry_run_writes_nothing`.
+- [ ] **Step 1:** Tests con una base `legacy` SQLite en memoria sembrada con filas viejas: `test_imports_all_tables_with_same_counts`, `test_folio_is_preserved_verbatim`, `test_orphan_certificates_go_to_placeholder_event`, `test_event_with_unknown_owner_goes_to_admin`, `test_pivot_rows_with_missing_side_are_skipped_and_reported`, `test_non_md5_password_is_not_imported_as_valid_hash`, `test_emails_are_trimmed_and_invalid_ones_kept`, `test_second_run_does_not_duplicate`, `test_notified_certificate_gets_one_sent_delivery_with_attempts_equal_to_old_counter`, `test_md5_hash_is_copied_verbatim`, `test_dry_run_writes_nothing`.
 - [ ] **Step 2:** Implementar mapeo de columnas según spec §5 (`event_options`→`EventKind`, `event_footer==1`→`footer_dark`, `event_send=='Envio programado'`→`auto_send`, `account_status`→`is_active`, `role_id`→`Role`). El comando imprime una tabla de conteos origen vs destino y falla (exit 1) si no coinciden.
 - [ ] **Step 3:** Tests → PASS.
 - [ ] **Step 4:** Commit `feat: legacy import command`.
@@ -110,9 +110,9 @@
 - Create: `app/Services/ParticipantCsvImporter.php`, acción Filament en `EventResource` (“Subir CSV”), `tests/Feature/ParticipantCsvImporterTest.php`
 
 **Interfaces:**
-- Produces: `ParticipantCsvImporter::parse(string $path): ParsedCsv` con `rows` (arrays `name`, `email`, `custom_text?`) y `errors` (`[linea => mensaje]`); `::import(Event $event, ParsedCsv $csv): int` crea constancias con UUID nuevo y devuelve cuántas. Formato de columnas: el del CSV viejo (verificar con un archivo de `old_constancias/writable/uploads`).
+- Produces: `ParticipantCsvImporter::parse(string $path): ParsedCsv` con `rows` (arrays `name`, `email`, `custom_text?`) y `errors` (`[linea => mensaje]`); `::import(Event $event, ParsedCsv $csv): int` crea constancias con folio UUID v4 nuevo y devuelve cuántas. Formato de columnas: el del CSV viejo (verificar con un archivo de `old_constancias/writable/uploads`).
 
-- [ ] **Step 1:** Tests: `test_parses_utf8_with_bom`, `test_parses_latin1_file`, `test_skips_blank_rows`, `test_reports_invalid_email_per_line`, `test_duplicate_email_in_same_event_is_reported_not_created`, `test_rejects_file_over_max_size`, `test_import_creates_certificates_with_unique_uuids`.
+- [ ] **Step 1:** Tests: `test_parses_utf8_with_bom`, `test_parses_latin1_file`, `test_skips_blank_rows`, `test_reports_invalid_email_per_line`, `test_same_email_different_name_in_same_event_is_allowed`, `test_exact_duplicate_name_email_text_in_event_is_reported_not_created`, `test_rejects_file_over_max_size`, `test_import_creates_certificates_with_unique_uuids`.
 - [ ] **Step 2:** Implementar detección de codificación, validación por fila y límite de tamaño (config `constancias.csv_max_kb`, por defecto 1024). La acción muestra vista previa con errores antes de confirmar.
 - [ ] **Step 3:** Tests → PASS. Commit `feat: participant csv import with preview`.
 
@@ -123,9 +123,9 @@
 - Copy: plantillas y fuentes (`ConeriaScript.ttf`, `Anantha.ttf`) a `storage/app/templates` y `resources/fonts`
 
 **Interfaces:**
-- Produces: `CertificatePdf::render(Certificate $c): string` (bytes PDF); `CertificatePdf::publicUrl(Certificate $c): string` = `config('constancias.public_base_url') . '/certificate/pdf/' . $c->uuid`. Ruta `GET /certificate/pdf/{uuid}` con `throttle:60,1`, responde `application/pdf` inline o 404.
+- Produces: `CertificatePdf::render(Certificate $c): string` (bytes PDF); `CertificatePdf::publicUrl(Certificate $c): string` = `config('constancias.public_base_url') . '/certificate/pdf/' . $c->uuid`. Ruta `GET /certificate/pdf/{folio}` con `throttle:60,1`, responde `application/pdf` inline o 404.
 
-- [ ] **Step 1:** Tests: `test_known_uuid_returns_pdf_inline`, `test_unknown_uuid_returns_404`, `test_malformed_uuid_returns_404_same_body_as_unknown`, `test_event_without_template_uses_estandar`, `test_event_without_signers_renders`, `test_recipient_name_is_escaped`, `test_public_url_uses_configured_base`, `test_route_is_throttled`.
+- [ ] **Step 1:** Tests: `test_known_uuid_returns_pdf_inline`, `test_unknown_uuid_returns_404`, `test_malformed_folio_returns_404_same_body_as_unknown`, `test_sequential_folio_scan_is_throttled`, `test_event_without_template_uses_estandar`, `test_event_without_signers_renders`, `test_recipient_name_is_escaped`, `test_public_url_uses_configured_base`, `test_route_is_throttled`.
 - [ ] **Step 2:** Portar el HTML del PDF viejo (`Certificate::pdf`) a Blade: etiqueta por tipo (“Otorga la presente constancia” / “…el presente reconocimiento” / “Registro de Opción de Titulación”), color de pie por `footer_dark`, fecha “Los Reyes Iztacala, {mes año}” en español, QR de pie con `publicUrl`, QR vCard por firmante, nombre en mayúsculas, SetProtection `print`.
 - [ ] **Step 3:** Tests → PASS; abrir un PDF generado y compararlo visualmente con uno del sistema viejo. Commit `feat: certificate pdf and public route`.
 
@@ -151,7 +151,7 @@
 **Interfaces:**
 - Consumes: `CertificatePdf::render`, `DeliveryStatus`.
 - Produces: `CertificateDispatcher::queue(Certificate $c, ?User $by = null): CertificateDelivery` (crea entrega `Pending` y encola `SendCertificateJob(deliveryId)`); `SendCertificateJob` (tries=3, backoff 60/300s) marca `Sent` con `sent_at` y `attempts`, o `Failed` con `error`; es idempotente: si la entrega ya está `Sent`, no reenvía. Comando `constancias:dispatch-scheduled {--limit=50}` encola constancias sin entrega `Sent` de eventos con `auto_send`. Acciones: “Enviar/Reenviar” por fila, envío masivo por selección y “Enviar pendientes del evento”.
-- Correo: remitente `constancias@iztacala.unam.mx` “Constancias de la FES Iztacala”, BCC al mismo, asunto “Envío de constancia para {Nombre}”, PDF adjunto `{uuid}.pdf`, texto y firma del correo actual.
+- Correo: remitente `constancias@iztacala.unam.mx` “Constancias de la FES Iztacala”, BCC al mismo, asunto “Envío de constancia para {Nombre}”, PDF adjunto `{folio}.pdf`, texto y firma del correo actual.
 
 - [ ] **Step 1:** Tests con `Mail::fake()` y `Queue::fake()`: `test_queue_creates_pending_delivery_and_dispatches_job`, `test_job_sends_mail_with_pdf_attachment_and_marks_sent`, `test_job_failure_marks_failed_with_error_message`, `test_job_on_already_sent_delivery_does_not_send_again`, `test_scheduled_command_respects_limit_and_skips_sent`, `test_bulk_action_queues_one_job_per_certificate`, `test_resend_creates_new_delivery_row`, `test_recipient_name_escaped_in_mail`.
 - [ ] **Step 2:** Implementar según Interfaces; programar el comando cada 5 minutos.
@@ -173,7 +173,7 @@
 - Create: `docs/cutover.md`
 
 - [ ] **Step 1:** Cargar el volcado de producción en una base `legacy` de momai y correr `constancias:import-legacy --dry-run`, luego real; repetir hasta que los conteos coincidan.
-- [ ] **Step 2:** Verificar por muestra: 20 UUID antiguos devuelven PDF; 3 usuarios MD5 entran y se rehashean.
+- [ ] **Step 2:** Verificar por muestra: 20 folios antiguos devuelven PDF; 3 usuarios MD5 entran y se rehashean.
 - [ ] **Step 3:** Ventana de corte: congelar el sistema viejo, importación final, validar conteos, apuntar dominio (según la definición pendiente de los QR), conservar el sistema viejo de solo lectura una semana. Documentar en `docs/cutover.md`.
 
 ---

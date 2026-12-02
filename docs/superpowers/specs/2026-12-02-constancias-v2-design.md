@@ -37,7 +37,7 @@ Motivos dados por el usuario:
 ## 3. Restricciones
 
 - Laravel 13, Filament 5, PHP 8.4, MySQL de momai.
-- Los PDF emitidos llevan QR a `https://idril.iztacala.unam.mx/constancias/certificate/pdf/{uuid}`. Esa URL debe seguir respondiendo con el PDF.
+- Los PDF emitidos llevan QR a `https://idril.iztacala.unam.mx/constancias/certificate/pdf/{folio}`. Esa URL debe seguir respondiendo con el PDF.
 - Hospedaje en momai (acceso SSH y MySQL por definir; ver pendientes).
 - Idioma de la interfaz: español (México).
 
@@ -51,20 +51,33 @@ Motivos dados por el usuario:
 
 ### Modelo de datos nuevo
 
-Inferido del código viejo. El esquema real debe verificarse contra un volcado (ver pendientes).
+Verificado contra el volcado real (`docs/constancias.sql`, ignorado por git: contiene datos personales). Ver "Hallazgos del volcado" abajo.
 
 | Tabla nueva | Origen | Notas |
 |---|---|---|
-| `users` | `accounts` | `name`, `email`, `password`, `is_active` (de `account_status`), `role` (de `roles`). `legacy_id` para trazabilidad. |
-| `events` | `events` | `name`, `event_date`, `contact_email`, `body_text`, `template`, `footer_dark` (bool, de `event_footer`), `kind` (enum: constancia, reconocimiento, titulación; de `event_options`), `auto_send` (bool, de `event_send`), `user_id` FK. |
-| `signers` | `signatures` | `name`, `job_title`, `email`. |
-| `event_signer` | `events_signatures` | pivote con FK reales. |
-| `certificates` | `certificates` | `event_id` FK, `uuid` (único, el original), `recipient_name`, `recipient_email`, `custom_text`, `issued_at`. Índices en `uuid`, `recipient_email` y `recipient_name`. |
-| `certificate_deliveries` | nueva | `certificate_id` FK, `status` (pending, sent, failed), `attempts`, `error`, `sent_at`, `triggered_by` (user o programado). Reemplaza el contador `certificate_notification`. |
+| `users` | `accounts` (17) | `name`, `email` único, `password` (255), `is_active` (de `account_status`), `role` (`admin`/`user`), `legacy_id`. |
+| `events` | `events` (1,842) | `name`, `event_date`, `contact_email` (nullable), `body_text`, `template` (nullable), `footer_dark` (bool: `event_footer == 1`), `kind` (1 constancia, 2 reconocimiento, 3 titulación; nulo viejo => 1), `auto_send` (bool), `user_id` FK, `legacy_id`. |
+| `signers` | `signatures` (30) | `name`, `job_title` (puede contener `<br>`), `email` (nullable), `legacy_id`. |
+| `event_signer` | `events_signatures` (2,026) | PK (`event_id`,`signer_id`), `sort_order` (de `priority`). |
+| `certificates` | `certificates` (35,311) | `event_id` FK, `folio` único (string 50; NO es un UUID), `recipient_name`, `recipient_email` (nullable), `custom_text` (nullable), `legacy_id`. Índices en `recipient_name` y `recipient_email`. |
+| `certificate_deliveries` | nueva | `certificate_id` FK, `status`, `attempts`, `error`, `sent_at`, `triggered_by`. |
 
-- Todas con `created_at` y `updated_at`. El `uuid` de cada constancia se copia sin cambios.
-- Los envíos históricos (`certificate_notification` > 0) se importan como una entrega `sent` por cada constancia, con fecha desconocida (nula). El conteo exacto no se conserva.
-- Roles: administrador (ve todo) y usuario normal (solo sus eventos). Se implementa con políticas de Laravel, no con condicionales en las vistas.
+- `created_at` y `updated_at` en todas; en datos importados, `created_at` = timestamp viejo.
+- **Folio:** los folios existentes son números de 17-18 dígitos casi consecutivos (p. ej. ...266, ...267), por lo que son enumerables. Se conservan tal cual (hay QR impresos). Las constancias nuevas usan un UUID v4 como folio.
+- `certificate_notification` > 0 se importa como UNA entrega `sent` con `attempts` = ese contador y `sent_at` nulo (el conteo se conserva; la fecha no existe).
+- No se importan `sessions` ni `logs` (sesiones caducadas / tabla vacía) ni `roles` (solo se usan los roles 1 y 2).
+- Anti-duplicado de participantes: misma tupla (evento, nombre, correo, texto), como la llave única vieja. NO por correo: 11,220 constancias comparten correo con otra del mismo evento.
+
+#### Hallazgos del volcado
+- **5,161 constancias huérfanas** (42 `event_id` inexistentes, incluido 0; 1,354 ya notificadas). Se importan bajo un evento sustituto "Constancias históricas sin evento" del administrador, con `legacy_event_id` en el reporte; no se descartan.
+- Eventos con dueño `account_id = 0` (inexistente) se asignan al administrador principal.
+- 1 fila de `events_signatures` huérfana en cada lado (firmante o evento inexistente): se omite y se reporta.
+- 94 eventos con `event_options` nulo, 586 sin `event_email`, 1,766 sin plantilla: valores por defecto (constancia, sin contacto, `estandar.jpg`).
+- Constancias: 170 sin correo, 732 con correo inválido (incluye los 170), 222 con espacios: se recortan; las inválidas se importan y no se pueden enviar.
+- Cuentas: 16 de 17 con hash MD5 de 32 caracteres; 1 cuenta habilitada (rol usuario, 0 eventos) tiene una contraseña que no es MD5 (8 caracteres): no se importa como hash válido, requiere restablecer contraseña.
+- Envío programado: ningún evento con `Envio programado` tiene constancias pendientes hoy. Aun así el planificador queda apagado por defecto (`CONSTANCIAS_SCHEDULER_ENABLED=false`).
+- El orden de firmantes del PDF viejo es por nombre; `priority` (0 a 2) se conserva en `sort_order` pero el PDF mantiene el orden por nombre para no alterar constancias históricas (decisión del diseñador; reconsiderar).
+- `event_text` de 27 eventos contiene marcadores `{event_name}`, `{type}`, `{date}` que el sistema viejo nunca sustituyó; se importan tal cual.
 
 ### Panel (Filament 5)
 - Recursos: Eventos, Constancias, Firmas, Usuarios (solo administrador).
@@ -76,7 +89,7 @@ Inferido del código viejo. El esquema real debe verificarse contra un volcado (
 - Generado bajo demanda desde la ruta pública.
 
 ### Ruta pública de verificación
-- `GET /certificate/pdf/{uuid}` entrega el PDF, tal como hoy, para que los QR impresos sigan funcionando.
+- `GET /certificate/pdf/{folio}` entrega el PDF, tal como hoy, para que los QR impresos sigan funcionando.
 - Limitada por rate limit. Responde 404 genérico si el UUID no existe.
 - Dominio y prefijo (`/constancias`) configurables por `APP_URL` y un valor de configuración; el QR de los PDF nuevos usa la URL base configurada.
 
@@ -103,8 +116,9 @@ Inferido del código viejo. El esquema real debe verificarse contra un volcado (
 
 ## 6. Pendiente de definir (con quién)
 
+> Resuelto: el volcado de la base (`docs/constancias.sql`).
+
 - **Dominio de los QR** (usuario): ¿`idril.iztacala.unam.mx` pasará a apuntar a momai o idril redirigirá a momai? Mientras no se defina, la ruta pública se construye compatible con ambos y la URL base es configurable.
-- **Volcado de la base actual** (usuario): necesario para confirmar el esquema real y ensayar la importación.
 - **Acceso a momai** (usuario): usuario SSH, versión de PHP/MySQL disponibles, servidor web, y credenciales SMTP.
 - Detalles menores (límite de tamaño del CSV, política de reintentos) los fija quien construya, dentro de lo descrito.
 
