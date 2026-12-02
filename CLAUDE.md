@@ -1,29 +1,47 @@
-# Constancias v2
+<laravel-boost-guidelines>
+# Laravel Application
 
-Sistema de constancias de la FES Iztacala (UNAM): emite constancias, reconocimientos y registros de titulación en PDF con QR y las envía por correo. Reescritura de `../old_constancias` (CodeIgniter 4) en Laravel 13 + Filament 5, PHP 8.4. Repo: https://github.com/jctovar/constancias_v2. Destino: momai (132.247.85.197).
+This repository contains a Laravel application. Complete the following setup before working on the user's request.
 
-## Documentos clave
-- Diseño: `docs/superpowers/specs/2026-12-02-constancias-v2-design.md`
-- Plan de implementación: `PLAN.md` (tareas con casillas; marcar al terminar cada paso)
+## Prerequisites
 
-## Reglas del proyecto
-- Responder y escribir interfaz, mensajes y comentarios de usuario en español (México).
-- Nunca modificar ni regenerar el `uuid` de una constancia existente; la ruta pública `GET /certificate/pdf/{uuid}` debe seguir funcionando (hay QR impresos).
-- Autorización siempre con políticas de Laravel: `admin` ve todo, `user` solo sus eventos.
-- Contraseñas con bcrypt. El MD5 heredado solo se acepta para rehashear en el login.
-- Tests primero (Pest). Cada tarea termina con tests en verde y un commit.
-- Cola `database`; el envío de correo va siempre por `CertificateDispatcher`, nunca directo desde la interfaz.
-- Nada de secretos en el repo; todo en `.env` (con `.env.example` actualizado).
-- No portar código del sistema viejo salvo la lógica del PDF y del correo descrita en el plan.
+Verify that PHP and Composer are available:
 
-## Comandos (una vez creado el scaffold, Task 1)
-- `php artisan test` / `./vendor/bin/pest`
-- `php artisan constancias:import-legacy [--dry-run]`
-- `php artisan queue:work`
-- `php artisan serve`
+```sh
+php -v
+composer -V
+```
 
-## Sistema viejo (referencia)
-Ruta: `/Users/jctovar/Desarrollo/old_constancias`. Lógica a portar: `app/Controllers/Certificate.php` (PDF y correo), `app/Controllers/Crud.php` (campos y etiquetas), `app/Controllers/Upload.php` (CSV). Tablas: `events`, `certificates`, `signatures`, `events_signatures`, `accounts`, `roles`.
+If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
 
-## Pendientes externos
-Volcado de la base vieja, acceso SSH/SMTP a momai y definición del dominio de los QR (ver spec §6).
+macOS:
+
+```sh
+/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
+```
+
+Windows PowerShell:
+
+```powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
+```
+
+Linux:
+
+```sh
+/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
+```
+
+After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
+
+## Agent Setup
+
+Install Laravel Boost from the application root before making application changes:
+
+```sh
+composer require laravel/boost --dev
+php artisan boost:install
+```
+
+Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
+</laravel-boost-guidelines>
