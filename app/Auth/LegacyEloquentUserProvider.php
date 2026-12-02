@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 /**
- * Proveedor Eloquent que además acepta el MD5 heredado del sistema viejo y lo
- * convierte a bcrypt al primer login exitoso. Los usuarios inactivos nunca
- * entran y su hash no se toca.
+ * Proveedor Eloquent que además acepta las cuentas heredadas (bcrypt envolviendo
+ * el MD5 del sistema viejo) y las convierte a bcrypt de la contraseña al primer
+ * login exitoso. Los usuarios inactivos nunca entran y su hash no se toca.
  */
 class LegacyEloquentUserProvider extends EloquentUserProvider
 {
@@ -27,12 +27,16 @@ class LegacyEloquentUserProvider extends EloquentUserProvider
             return false;
         }
 
-        if ($this->isLegacyMd5($stored)) {
-            if (! hash_equals(strtolower($stored), md5($plain))) {
+        // Cuentas importadas: `password` = bcrypt(md5 heredado). El MD5 crudo nunca se guarda.
+        if ($user->legacy_md5 ?? false) {
+            if (! $this->safeCheck(md5($plain), $stored)) {
                 return false;
             }
 
-            $user->forceFill([$user->getAuthPasswordName() => Hash::make($plain)])->save();
+            $user->forceFill([
+                $user->getAuthPasswordName() => Hash::make($plain),
+                'legacy_md5' => false,
+            ])->save();
 
             return true;
         }
@@ -40,13 +44,17 @@ class LegacyEloquentUserProvider extends EloquentUserProvider
         try {
             return parent::validateCredentials($user, $credentials);
         } catch (RuntimeException) {
-            // Hash con un algoritmo que no es el configurado (p. ej. texto plano).
+            // Hash que no es bcrypt (p. ej. un MD5 crudo o texto plano): nunca autentica.
             return false;
         }
     }
 
-    private function isLegacyMd5(string $hash): bool
+    private function safeCheck(string $plain, string $hash): bool
     {
-        return (bool) preg_match('/\A[a-f0-9]{32}\z/i', $hash);
+        try {
+            return Hash::check($plain, $hash);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 }

@@ -14,7 +14,7 @@ use Filament\Panel;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'is_active', 'role', 'legacy_id'])]
+#[Fillable(['name', 'email', 'password', 'is_active', 'role', 'legacy_id', 'legacy_md5'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -32,8 +32,19 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'legacy_md5' => 'boolean',
             'role' => Role::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Cualquier cambio de contraseña (perfil, restablecimiento, panel) deja de ser "heredada".
+        static::saving(function (User $user) {
+            if ($user->isDirty('password') && ! $user->isDirty('legacy_md5')) {
+                $user->legacy_md5 = false;
+            }
+        });
     }
 
     public function canAccessPanel(Panel $panel): bool

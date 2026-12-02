@@ -14,33 +14,39 @@ use Livewire\Livewire;
 function legacyUser(array $attrs = []): User
 {
     $user = User::factory()->create($attrs + ['email' => 'legacy@example.mx']);
-    // Inserta el MD5 sin pasar por el cast `hashed`.
-    DB::table('users')->where('id', $user->id)->update(['password' => md5($attrs['_plain'] ?? 'secreto')]);
+    // Como lo deja el importador: bcrypt(md5) marcado como heredado.
+    DB::table('users')->where('id', $user->id)->update(['password' => Hash::make(md5('secreto')), 'legacy_md5' => true]);
 
     return $user->fresh();
 }
 
-it('logs in a legacy md5 user and rehashes to bcrypt', function () {
+it('logs in a legacy user and converts the wrapped md5 to a bcrypt of the password', function () {
     $user = legacyUser();
 
     expect(Auth::attempt(['email' => 'legacy@example.mx', 'password' => 'secreto']))->toBeTrue();
 
-    $hash = $user->fresh()->password;
-    expect($hash)->toStartWith('$2y$')->and(Hash::check('secreto', $hash))->toBeTrue();
+    $fresh = $user->fresh();
+    expect($fresh->legacy_md5)->toBeFalse()
+        ->and(Hash::check('secreto', $fresh->password))->toBeTrue()
+        ->and(Hash::check(md5('secreto'), $fresh->password))->toBeFalse();
 });
 
-it('rejects a wrong password for a legacy md5 user and keeps the md5', function () {
+it('rejects a wrong password for a legacy user and leaves the account untouched', function () {
     $user = legacyUser();
+    $before = $user->password;
 
     expect(Auth::attempt(['email' => 'legacy@example.mx', 'password' => 'otra']))->toBeFalse()
-        ->and($user->fresh()->password)->toBe(md5('secreto'));
+        ->and($user->fresh()->password)->toBe($before)
+        ->and($user->fresh()->legacy_md5)->toBeTrue();
 });
 
-it('does not log in an inactive user with the correct md5 and leaves the hash unchanged', function () {
+it('does not log in an inactive legacy user with the correct password and leaves the hash unchanged', function () {
     $user = legacyUser(['is_active' => false]);
+    $before = $user->password;
 
     expect(Auth::attempt(['email' => 'legacy@example.mx', 'password' => 'secreto']))->toBeFalse()
-        ->and($user->fresh()->password)->toBe(md5('secreto'));
+        ->and($user->fresh()->password)->toBe($before)
+        ->and($user->fresh()->legacy_md5)->toBeTrue();
 });
 
 it('does not log in an inactive user with a bcrypt password either', function () {
@@ -49,11 +55,15 @@ it('does not log in an inactive user with a bcrypt password either', function ()
     expect(Auth::attempt(['email' => 'inactivo@example.mx', 'password' => 'secreto']))->toBeFalse();
 });
 
-it('never authenticates an account whose stored password is neither bcrypt nor md5', function () {
+it('never authenticates a raw md5 or plaintext password stored in the database', function () {
     $user = User::factory()->create(['email' => 'raro@example.mx']);
     DB::table('users')->where('id', $user->id)->update(['password' => 'abc12345']);
 
     expect(Auth::attempt(['email' => 'raro@example.mx', 'password' => 'abc12345']))->toBeFalse();
+
+    DB::table('users')->where('id', $user->id)->update(['password' => md5('secreto'), 'legacy_md5' => false]);
+
+    expect(Auth::attempt(['email' => 'raro@example.mx', 'password' => 'secreto']))->toBeFalse();
 });
 
 it('still logs in normal bcrypt users', function () {
@@ -133,4 +143,13 @@ it('lets any user manage signers but only admins delete them', function () {
         ->and($user->can('update', $signer))->toBeTrue()
         ->and($user->can('delete', $signer))->toBeFalse()
         ->and($admin->can('delete', $signer))->toBeTrue();
+});
+
+it('clears the legacy flag whenever the password is changed', function () {
+    $user = legacyUser();
+
+    $user->update(['password' => 'otra-clave']);
+
+    expect($user->fresh()->legacy_md5)->toBeFalse()
+        ->and(Auth::attempt(['email' => 'legacy@example.mx', 'password' => 'otra-clave']))->toBeTrue();
 });

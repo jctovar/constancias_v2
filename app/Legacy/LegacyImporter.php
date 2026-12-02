@@ -75,9 +75,11 @@ class LegacyImporter
                 $unusable++;
             }
 
+            // El MD5 crudo nunca se guarda: se envuelve en bcrypt y se marca `legacy_md5`.
+            // Si no es MD5, queda un hash aleatorio inutilizable (requiere restablecer).
             $legacyPassword = $isMd5
-                ? strtolower($row->account_password)
-                : Hash::make(Str::random(40)); // inutilizable: requiere restablecer
+                ? Hash::make(strtolower($row->account_password))
+                : Hash::make(Str::random(40));
 
             $fields = [
                 'name' => trim($row->account_name),
@@ -93,12 +95,15 @@ class LegacyImporter
                 DB::table('users')->insert($fields + [
                     'legacy_id' => $row->account_id,
                     'password' => $legacyPassword,
+                    'legacy_md5' => $isMd5,
                     'created_at' => $this->date($row->account_timestamp),
                 ]);
             } else {
-                // La contraseña solo se vuelve a copiar mientras siga siendo la heredada (no bcrypt).
-                if (! str_starts_with($existing->password, '$2y$') && $isMd5) {
+                // La contraseña solo se vuelve a copiar mientras la cuenta siga sin estrenar la v2.
+                $storedRawMd5 = (bool) preg_match('/\A[a-f0-9]{32}\z/i', (string) $existing->password);
+                if ($existing->legacy_md5 || $storedRawMd5) {
                     $fields['password'] = $legacyPassword;
+                    $fields['legacy_md5'] = $isMd5;
                 }
                 DB::table('users')->where('id', $existing->id)->update($fields);
             }

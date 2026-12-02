@@ -120,10 +120,23 @@ it('preserves folios verbatim as strings', function () {
         ->and(Certificate::where('legacy_id', 1062)->value('folio'))->toBe('17015451407804027');
 });
 
-it('copies md5 hashes verbatim without rehashing them', function () {
+it('never stores the raw md5: it wraps it in bcrypt and flags the account', function () {
     runImport();
 
-    expect(User::where('legacy_id', 8)->value('password'))->toBe(md5('usuaria8'));
+    $user = User::where('legacy_id', 8)->first();
+
+    expect($user->password)->not->toBe(md5('usuaria8'))
+        ->and($user->password)->toStartWith('$2y$')
+        ->and(Hash::check(md5('usuaria8'), $user->password))->toBeTrue()
+        ->and($user->legacy_md5)->toBeTrue()
+        ->and(DB::table('users')->where('password', md5('usuaria8'))->exists())->toBeFalse();
+});
+
+it('lets an imported account log in with its old password and converts it', function () {
+    runImport();
+
+    expect(Illuminate\Support\Facades\Auth::attempt(['email' => 'ocho@example.mx', 'password' => 'usuaria8']))->toBeTrue()
+        ->and(User::where('legacy_id', 8)->first()->legacy_md5)->toBeFalse();
 });
 
 it('does not import a non-md5 password as a usable hash', function () {
@@ -133,6 +146,7 @@ it('does not import a non-md5 password as a usable hash', function () {
 
     expect($stored)->not->toBe('abc12345')
         ->and(Hash::check('abc12345', $stored))->toBeFalse()
+        ->and(User::where('legacy_id', 9)->value('legacy_md5'))->toBeFalsy()
         ->and($r['warnings'])->toContain('1 cuenta(s) con contraseña que no es MD5: requieren restablecer contraseña.');
 });
 
@@ -232,7 +246,17 @@ it('keeps a bcrypt password the user already set when importing again', function
 
     runImport();
 
-    expect(Hash::check('nueva-clave', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('nueva-clave', $user->fresh()->password))->toBeTrue()
+        ->and($user->fresh()->legacy_md5)->toBeFalse();
+});
+
+it('propagates a password changed in the old system while the account is still unconverted', function () {
+    runImport();
+    DB::connection('legacy')->table('accounts')->where('account_id', 8)->update(['account_password' => md5('cambiada')]);
+
+    runImport();
+
+    expect(Illuminate\Support\Facades\Auth::attempt(['email' => 'ocho@example.mx', 'password' => 'cambiada']))->toBeTrue();
 });
 
 it('updates the attempts counter of an imported delivery on re-run', function () {
@@ -256,4 +280,16 @@ it('writes nothing on a dry run but still reports counts', function () {
 
 it('exits the console command with code 0 when counts match', function () {
     $this->artisan('constancias:import-legacy')->assertExitCode(0);
+});
+
+it('replaces a raw md5 left in the database by an earlier import with the wrapped form', function () {
+    runImport();
+    DB::table('users')->where('legacy_id', 8)->update(['password' => md5('usuaria8'), 'legacy_md5' => false]);
+
+    runImport();
+
+    $user = User::where('legacy_id', 8)->first();
+    expect($user->password)->toStartWith('$2y$')
+        ->and($user->legacy_md5)->toBeTrue()
+        ->and(DB::table('users')->where('password', md5('usuaria8'))->exists())->toBeFalse();
 });
