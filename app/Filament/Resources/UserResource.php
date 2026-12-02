@@ -32,6 +32,8 @@ class UserResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
+    protected static string|\UnitEnum|null $navigationGroup = 'Administración';
+
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function form(Schema $form): Schema
@@ -94,6 +96,7 @@ class UserResource extends Resource
                         default => (string) $state,
                     }),
             ])
+            ->defaultSort('name')
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make(),

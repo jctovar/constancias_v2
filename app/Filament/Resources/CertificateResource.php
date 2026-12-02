@@ -41,6 +41,8 @@ class CertificateResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
+    protected static string|\UnitEnum|null $navigationGroup = 'Constancias';
+
     public static function getEloquentQuery(): Builder
     {
         $query = parent::getEloquentQuery()->with(['event', 'deliveries']);
@@ -143,6 +145,7 @@ class CertificateResource extends Resource
                         default => $query->whereHas('deliveries', fn (Builder $d) => $d->where('status', $data['value'])),
                     }),
             ], layout: FiltersLayout::AboveContent)
+            ->defaultSort('created_at', 'desc')
             ->headerActions([
                 ExportAction::make()
                     ->exporter(CertificateExporter::class)

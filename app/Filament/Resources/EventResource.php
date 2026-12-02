@@ -23,6 +23,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -45,6 +46,8 @@ class EventResource extends Resource
     protected static ?string $pluralModelLabel = 'eventos';
 
     protected static ?int $navigationSort = 1;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Gestión';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -81,72 +84,80 @@ class EventResource extends Resource
         $isAdmin = auth()->user()?->isAdmin() ?? false;
 
         return $form->components([
-            TextInput::make('name')
-                ->label('Nombre del evento')
-                ->maxLength(200)
-                ->required(),
-
-            DatePicker::make('event_date')
-                ->label('Fecha del evento')
-                ->rule('date')
-                ->required(),
-
-            TextInput::make('contact_email')
-                ->label('Correo electrónico')
-                ->email()
-                ->required(),
-
-            RichEditor::make('body_text')
-                ->label('Texto de la constancia')
-                ->columnSpanFull()
-                ->dehydrateStateUsing(fn ($state): string => $state ?? ''),
-
-            Select::make('template')
-                ->label('Plantilla')
-                ->options(static::templateOptions())
-                ->searchable()
-                ->nullable(),
-
-            ...($isAdmin
-                ? [
-                    Select::make('user_id')
-                        ->label('Usuario')
-                        ->relationship('user', 'name')
-                        ->searchable()
-                        ->preload()
+            Section::make('Datos del evento')
+                ->schema([
+                    TextInput::make('name')
+                        ->label('Nombre del evento')
+                        ->maxLength(200)
                         ->required(),
-                ]
-                : [
-                    Hidden::make('user_id')
-                        ->default(fn (): ?int => auth()->id()),
+                    DatePicker::make('event_date')
+                        ->label('Fecha del evento')
+                        ->rule('date')
+                        ->required(),
+                    TextInput::make('contact_email')
+                        ->label('Correo electrónico')
+                        ->email()
+                        ->required(),
+                ])
+                ->columns(2),
+
+            Section::make('Contenido de la constancia')
+                ->schema([
+                    RichEditor::make('body_text')
+                        ->label('Texto de la constancia')
+                        ->columnSpanFull()
+                        ->dehydrateStateUsing(fn ($state): string => $state ?? ''),
+                    Select::make('template')
+                        ->label('Plantilla')
+                        ->options(static::templateOptions())
+                        ->searchable()
+                        ->nullable(),
                 ]),
 
-            Select::make('kind')
-                ->label('Constancia/Reconocimiento')
-                ->options([
-                    EventKind::Certificate->value => EventKind::Certificate->label(),
-                    EventKind::Recognition->value => EventKind::Recognition->label(),
-                    EventKind::Degree->value => EventKind::Degree->label(),
+            Section::make('Configuración')
+                ->schema([
+                    Select::make('kind')
+                        ->label('Constancia/Reconocimiento')
+                        ->options([
+                            EventKind::Certificate->value => EventKind::Certificate->label(),
+                            EventKind::Recognition->value => EventKind::Recognition->label(),
+                            EventKind::Degree->value => EventKind::Degree->label(),
+                        ])
+                        ->default(EventKind::Certificate)
+                        ->required(),
+                    Select::make('footer_dark')
+                        ->label('Pie de pagina inverso')
+                        ->boolean('Negro', 'Blanco')
+                        ->default(true),
+                    Select::make('auto_send')
+                        ->label('Programar envio')
+                        ->boolean('Envio programado', 'No enviar')
+                        ->default(false),
+                    ...($isAdmin
+                        ? [
+                            Select::make('user_id')
+                                ->label('Usuario')
+                                ->relationship('user', 'name')
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+                        ]
+                        : [
+                            Hidden::make('user_id')
+                                ->default(fn (): ?int => auth()->id()),
+                        ]),
                 ])
-                ->default(EventKind::Certificate)
-                ->required(),
+                ->columns(2),
 
-            Select::make('footer_dark')
-                ->label('Pie de pagina inverso')
-                ->boolean('Negro', 'Blanco')
-                ->default(true),
-
-            Select::make('auto_send')
-                ->label('Programar envio')
-                ->boolean('Envio programado', 'No enviar')
-                ->default(false),
-
-            Select::make('signers')
-                ->label('Firmas')
-                ->relationship('signers', 'name')
-                ->multiple()
-                ->preload()
-                ->columnSpanFull(),
+            Section::make('Firmas')
+                ->schema([
+                    Select::make('signers')
+                        ->label('Firmas')
+                        ->relationship('signers', 'name')
+                        ->multiple()
+                        ->preload()
+                        ->columnSpanFull(),
+                ]),
         ]);
     }
 
@@ -215,8 +226,7 @@ class EventResource extends Resource
                                 ->send();
                         }
                     }),
-                EditAction::make()
-                    ->mutateDataUsing(self::forceEventOwner(...)),
+                EditAction::make(),
                 DeleteAction::make(),
             ]);
     }

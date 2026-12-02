@@ -30,6 +30,8 @@ class SignerResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    protected static string|\UnitEnum|null $navigationGroup = 'Gestión';
+
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function form(Schema $form): Schema
@@ -67,6 +69,7 @@ class SignerResource extends Resource
                     ->label('Correo electrónico')
                     ->searchable(),
             ])
+            ->defaultSort('name')
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make(),
