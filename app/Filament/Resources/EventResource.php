@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Enums\EventKind;
+use App\Filament\Resources\EventResource\Pages\CreateEvent;
+use App\Filament\Resources\EventResource\Pages\EditEvent;
+use App\Filament\Resources\EventResource\Pages\ListEvents;
+use App\Models\Event;
+use App\Models\User;
+use BackedEnum;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\File;
+use SplFileInfo;
+
+class EventResource extends Resource
+{
+    protected static ?string $model = Event::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDays;
+
+    protected static ?string $navigationLabel = 'Eventos';
+
+    protected static ?string $modelLabel = 'evento';
+
+    protected static ?string $pluralModelLabel = 'eventos';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /**
+     * Fija el dueño del evento cuando quien lo crea o edita no es administrador,
+     * para que nadie pueda asignarle eventos a otra persona.
+     */
+    public static function forceEventOwner(array $data): array
+    {
+        $user = auth()->user();
+
+        if (($user instanceof User) && (! $user->isAdmin())) {
+            $data['user_id'] = $user->id;
+        }
+
+        return $data;
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        $user = auth()->user();
+
+        if (($user instanceof User) && (! $user->isAdmin())) {
+            $query->where($query->getModel()->qualifyColumn('user_id'), $user->id);
+        }
+
+        return $query;
+    }
+
+    public static function form(Schema $form): Schema
+    {
+        $isAdmin = auth()->user()?->isAdmin() ?? false;
+
+        return $form->components([
+            TextInput::make('name')
+                ->label('Nombre del evento')
+                ->maxLength(200)
+                ->required(),
+
+            DatePicker::make('event_date')
+                ->label('Fecha del evento')
+                ->rule('date')
+                ->required(),
+
+            TextInput::make('contact_email')
+                ->label('Correo electrónico')
+                ->email()
+                ->required(),
+
+            RichEditor::make('body_text')
+                ->label('Texto de la constancia')
+                ->columnSpanFull()
+                ->dehydrateStateUsing(fn ($state): string => $state ?? ''),
+
+            Select::make('template')
+                ->label('Plantilla')
+                ->options(static::templateOptions())
+                ->searchable()
+                ->nullable(),
+
+            ...($isAdmin
+                ? [
+                    Select::make('user_id')
+                        ->label('Usuario')
+                        ->relationship('user', 'name')
+                        ->searchable()
+                        ->preload()
+                        ->required(),
+                ]
+                : [
+                    Hidden::make('user_id')
+                        ->default(fn (): ?int => auth()->id()),
+                ]),
+
+            Select::make('kind')
+                ->label('Constancia/Reconocimiento')
+                ->options([
+                    EventKind::Certificate->value => EventKind::Certificate->label(),
+                    EventKind::Recognition->value => EventKind::Recognition->label(),
+                    EventKind::Degree->value => EventKind::Degree->label(),
+                ])
+                ->default(EventKind::Certificate)
+                ->required(),
+
+            Select::make('footer_dark')
+                ->label('Pie de pagina inverso')
+                ->boolean('Negro', 'Blanco')
+                ->default(true),
+
+            Select::make('auto_send')
+                ->label('Programar envio')
+                ->boolean('Envio programado', 'No enviar')
+                ->default(false),
+
+            Select::make('signers')
+                ->label('Firmas')
+                ->relationship('signers', 'name')
+                ->multiple()
+                ->preload()
+                ->columnSpanFull(),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        $columns = [
+            TextColumn::make('name')
+                ->label('Nombre del evento')
+                ->searchable(),
+            TextColumn::make('event_date')
+                ->label('Fecha del evento')
+                ->date('d/m/Y'),
+        ];
+
+        if (auth()->user()?->isAdmin()) {
+            $columns[] = TextColumn::make('user.name')
+                ->label('Usuario');
+        }
+
+        return $table
+            ->columns($columns)
+            ->defaultSort('event_date', 'desc')
+            ->recordActions([
+                EditAction::make()
+                    ->mutateDataUsing(self::forceEventOwner(...)),
+                DeleteAction::make(),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListEvents::route('/'),
+            'create' => CreateEvent::route('/create'),
+            'edit' => EditEvent::route('/{record}/edit'),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private static function templateOptions(): array
+    {
+        $directory = storage_path('app/templates');
+
+        if (! is_dir($directory)) {
+            return [];
+        }
+
+        return collect(File::files($directory))
+            ->filter(fn (SplFileInfo $file): bool => in_array(strtolower($file->getExtension()), ['jpg', 'jpeg', 'png', 'webp'], true))
+            ->mapWithKeys(fn (SplFileInfo $file): array => [$file->getFilename() => $file->getFilename()])
+            ->all();
+    }
+}
