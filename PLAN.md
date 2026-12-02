@@ -139,9 +139,9 @@
 - Consumes: relaciones de Task 2, políticas de Task 3.
 - Produces: tabla con columnas participante, correo, folio (enlace al PDF), evento, fecha del evento, estado de envío; búsqueda de texto libre sobre participante, correo y folio; filtros: evento (select con búsqueda), rango de fechas del evento (desde/hasta), tipo, estado de envío (pendiente/enviada/fallida/sin envíos); acción de exportar CSV de lo filtrado; acciones de fila/masivas de envío se añaden en Task 9.
 
-- [ ] **Step 1:** Tests: `test_search_by_participant_name`, `test_search_by_email_and_folio`, `test_filter_by_event`, `test_filter_by_date_range_inclusive`, `test_filter_by_delivery_status`, `test_user_never_sees_other_users_certificates_even_with_filters`, `test_export_contains_only_filtered_rows`.
-- [ ] **Step 2:** Implementar con consulta que une `events` por `with()` y limita por política/`user_id` en `getEloquentQuery()`.
-- [ ] **Step 3:** Tests → PASS. Commit `feat: certificates search, filters and export`.
+- [x] **Step 1:** Tests: `test_search_by_participant_name`, `test_search_by_email_and_folio`, `test_filter_by_event`, `test_filter_by_date_range_inclusive`, `test_filter_by_delivery_status`, `test_user_never_sees_other_users_certificates_even_with_filters`, `test_export_contains_only_filtered_rows`.
+- [x] **Step 2:** Implementar con consulta que une `events` por `with()` y limita por política/`user_id` en `getEloquentQuery()`.
+- [x] **Step 3:** Tests → PASS. Commit `feat: certificates search, filters and export`.
 
 ### Task 9: Envío por correo con cola e historial
 
