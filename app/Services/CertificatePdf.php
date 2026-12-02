@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Certificate;
+use Carbon\Carbon;
+use Mpdf\Config\ConfigVariables;
+use Mpdf\Config\FontVariables;
+use Mpdf\Mpdf;
+
+class CertificatePdf
+{
+    public function render(Certificate $certificate): string
+    {
+        // mPDF necesita más memoria que el límite por defecto (128M) al procesar
+        // fuentes y plantillas; se eleva en tiempo de ejecución.
+        @ini_set('memory_limit', '256M');
+
+        $certificate->loadMissing('event.signers');
+
+        $event = $certificate->event;
+
+        $eventText = trim((string) $event->body_text);
+        $certificateText = trim((string) ($certificate->custom_text ?? ''));
+        $text = $certificateText !== '' ? $certificateText : $eventText;
+
+        $template = $event->template ?: 'estandar.jpg';
+
+        $color = $event->footer_dark ? '#000000' : '#ffffff';
+
+        $label = match ($event->kind?->value ?? $event->kind) {
+            2, '2', 'recognition' => 'Otorga el presente reconocimiento',
+            3, '3', 'degree' => 'Registro de Opción de Titulación',
+            default => 'Otorga la presente constancia',
+        };
+
+        $username = strtoupper($certificate->recipient_name);
+
+        $date = Carbon::parse($event->event_date)->locale('es_MX')->translatedFormat('F Y');
+
+        $signers = $event->signers()->orderBy('name')->get();
+
+        $publicUrl = $this->publicUrl($certificate);
+
+        $templatePath = storage_path('app/templates/'.$template);
+
+        $html = view('certificate.pdf', [
+            'label' => $label,
+            'username' => $username,
+            'text' => $text,
+            'color' => $color,
+            'template' => $template,
+            'templatePath' => $templatePath,
+            'signers' => $signers,
+            'date' => $date,
+            'publicUrl' => $publicUrl,
+            'footerDark' => (bool) $event->footer_dark,
+            'eventOptions' => $event->kind?->value ?? $event->kind,
+        ])->render();
+
+        // Footer HTML (mPDF SetHTMLFooter) — depends on event_options.
+        $isConstancia = in_array($event->kind?->value ?? $event->kind, [1, '1', 'certificate'], true);
+
+        if ($isConstancia) {
+            $footer = '
+            <table width="100%" class="footer">
+                <tr>
+                    <td width="50%">
+                        <p style="color: '.$color.'">
+                            Facultad de Estudios Superiores Iztacala<br />
+                            Universidad Nacional Autónoma de México<br />
+                            <cite>constancias@iztacala.unam.mx</cite>
+                        </p>
+                    </td>
+                    <td width="50%" align="right">
+                        <barcode code="'.$publicUrl.'" type="QR" class="barcode1" size="1.0" error="L" />
+                    </td>
+                </tr>
+            </table>';
+        } else {
+            $footer = '
+            <table width="100%" class="footer">
+                <tr>
+                    <td width="50%"></td>
+                    <td width="50%" align="right">
+                        <barcode code="'.$publicUrl.'" type="QR" class="barcode2" size="1.0" error="L" />
+                    </td>
+                </tr>
+            </table>';
+        }
+
+        $defaultConfig = (new ConfigVariables)->getDefaults();
+        $fontDirs = $defaultConfig['fontDir'];
+        $defaultFontConfig = (new FontVariables)->getDefaults();
+        $fontData = $defaultFontConfig['fontdata'];
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8',
+            'format' => 'Letter-L',
+            'fontDir' => array_merge($fontDirs, [resource_path('fonts')]),
+            'fontdata' => $fontData + [
+                'coneria-script' => ['R' => 'ConeriaScript.ttf'],
+                'anantha' => ['R' => 'Anantha.ttf'],
+            ],
+        ]);
+
+        $mpdf->SetAuthor('UNAM, FES Iztacala');
+        $mpdf->SetCreator('Coordinación de Educación a Distancia, FES Iztacala, UNAM');
+        $mpdf->SetKeywords('constancia,SUAyED,psicologia,iztacala,unam');
+        $mpdf->SetProtection(['print']);
+
+        $mpdf->SetHTMLHeader('');
+        $mpdf->SetHTMLFooter($footer);
+
+        $mpdf->WriteHTML($html);
+
+        return $mpdf->Output('', 'S');
+    }
+
+    public function publicUrl(Certificate $certificate): string
+    {
+        return rtrim((string) config('constancias.public_base_url'), '/').'/certificate/pdf/'.$certificate->folio;
+    }
+}

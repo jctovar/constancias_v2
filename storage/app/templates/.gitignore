@@ -1,2 +1,6 @@
 *
 !.gitignore
+!*.jpg
+!*.jpeg
+!*.png
+!*.webp

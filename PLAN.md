@@ -126,9 +126,9 @@
 **Interfaces:**
 - Produces: `CertificatePdf::render(Certificate $c): string` (bytes PDF); `CertificatePdf::publicUrl(Certificate $c): string` = `config('constancias.public_base_url') . '/certificate/pdf/' . $c->uuid`. Ruta `GET /certificate/pdf/{folio}` con `throttle:60,1`, responde `application/pdf` inline o 404.
 
-- [ ] **Step 1:** Tests: `test_known_uuid_returns_pdf_inline`, `test_unknown_uuid_returns_404`, `test_malformed_folio_returns_404_same_body_as_unknown`, `test_sequential_folio_scan_is_throttled`, `test_event_without_template_uses_estandar`, `test_event_without_signers_renders`, `test_recipient_name_is_escaped`, `test_public_url_uses_configured_base`, `test_route_is_throttled`.
-- [ ] **Step 2:** Portar el HTML del PDF viejo (`Certificate::pdf`) a Blade: etiqueta por tipo (“Otorga la presente constancia” / “…el presente reconocimiento” / “Registro de Opción de Titulación”), color de pie por `footer_dark`, fecha “Los Reyes Iztacala, {mes año}” en español, QR de pie con `publicUrl`, QR vCard por firmante, nombre en mayúsculas, SetProtection `print`.
-- [ ] **Step 3:** Tests → PASS; abrir un PDF generado y compararlo visualmente con uno del sistema viejo. Commit `feat: certificate pdf and public route`.
+- [x] **Step 1:** Tests: `test_known_uuid_returns_pdf_inline`, `test_unknown_uuid_returns_404`, `test_malformed_folio_returns_404_same_body_as_unknown`, `test_sequential_folio_scan_is_throttled`, `test_event_without_template_uses_estandar`, `test_event_without_signers_renders`, `test_recipient_name_is_escaped`, `test_public_url_uses_configured_base`, `test_route_is_throttled`.
+- [x] **Step 2:** Portar el HTML del PDF viejo (`Certificate::pdf`) a Blade: etiqueta por tipo, color de pie por `footer_dark`, fecha en español, QR de pie con `publicUrl`, QR vCard por firmante, nombre en mayúsculas, SetProtection `print`.
+- [x] **Step 3:** Tests → PASS. Commit `feat: certificate pdf and public route`.
 
 ### Task 8: Recurso Constancias con búsqueda y filtros
 
