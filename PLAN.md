@@ -20,6 +20,7 @@
 - Contraseñas con bcrypt; los MD5 heredados se rehashean al primer login exitoso.
 - Cola con driver `database`. Sin Redis.
 - Secretos solo en `.env`; nunca en el repo.
+- Base de desarrollo: MySQL de momai, base `constancias`. Las tablas del sistema viejo viven en la MISMA base con prefijo `legacy_` (`legacy_events`, `legacy_certificates`, …) para no chocar con las de Laravel; la conexión `legacy` aplica ese prefijo (`LEGACY_DB_PREFIX`), así que el importador usa nombres sin prefijo (`DB::connection('legacy')->table('events')`). El usuario MySQL solo tiene permisos sobre esa base. Al terminar la migración en producción se eliminan las `legacy_*`.
 - No portar `Certificate_org.php`, `Examples.php`, GroceryCrud ni vistas de ejemplo.
 - El volcado real está en `docs/constancias.sql` (ignorado por git; contiene datos personales y hashes, nunca subirlo ni imprimir filas). El esquema del spec §5 ya está verificado contra él.
 
@@ -83,7 +84,7 @@
 - Create: `app/Console/Commands/ImportLegacy.php`, `app/Legacy/LegacyImporter.php`, `tests/Feature/ImportLegacyTest.php`
 
 **Interfaces:**
-- Consumes: modelos y enums de Task 2; conexión `legacy` de Task 1.
+- Consumes: modelos y enums de Task 2; conexión `legacy` de Task 1. Los tests del importador siembran tablas `legacy_*` en SQLite en memoria (prefijo `legacy_` en la conexión de test). `users.password` tiene cast `hashed`: el importador debe insertar con el query builder para copiar el MD5 sin rehashearlo.
 - Produces: `php artisan constancias:import-legacy {--dry-run}`; `LegacyImporter::run(bool $dryRun): array` devuelve conteos `['users'=>n,'events'=>n,'signers'=>n,'certificates'=>n,'deliveries'=>n]`. Idempotente: clave `legacy_id` por tabla; correr dos veces no duplica.
 
 - [ ] **Step 1:** Tests con una base `legacy` SQLite en memoria sembrada con filas viejas: `test_imports_all_tables_with_same_counts`, `test_folio_is_preserved_verbatim`, `test_orphan_certificates_go_to_placeholder_event`, `test_event_with_unknown_owner_goes_to_admin`, `test_pivot_rows_with_missing_side_are_skipped_and_reported`, `test_non_md5_password_is_not_imported_as_valid_hash`, `test_emails_are_trimmed_and_invalid_ones_kept`, `test_second_run_does_not_duplicate`, `test_notified_certificate_gets_one_sent_delivery_with_attempts_equal_to_old_counter`, `test_md5_hash_is_copied_verbatim`, `test_dry_run_writes_nothing`.

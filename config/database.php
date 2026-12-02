@@ -53,7 +53,8 @@ return [
             'password' => env('LEGACY_DB_PASSWORD', ''),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => '',
+            // Las tablas del sistema viejo se renombraron a legacy_* dentro de la misma base.
+            'prefix' => env('LEGACY_DB_PREFIX', ''),
             'strict' => false,
         ],
 

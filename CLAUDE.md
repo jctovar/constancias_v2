@@ -25,6 +25,9 @@ Sistema de constancias de la FES Iztacala (UNAM): emite constancias, reconocimie
 ## Sistema viejo (referencia)
 Ruta: `/Users/jctovar/Desarrollo/old_constancias`. Lógica a portar: `app/Controllers/Certificate.php` (PDF y correo), `app/Controllers/Crud.php` (campos y etiquetas), `app/Controllers/Upload.php` (CSV). Tablas: `events`, `certificates`, `signatures`, `events_signatures`, `accounts`, `roles`.
 
+## Base de datos
+Desarrollo contra el MySQL de momai (base `constancias`, credenciales en `.env`, que no se commitea). Las tablas del sistema viejo se renombraron a `legacy_*` en esa misma base; la conexión `legacy` las lee con el prefijo.
+
 ## Datos sensibles
 `docs/constancias.sql` (volcado de producción) tiene nombres, correos y hashes: está en `.gitignore`; nunca subirlo ni imprimir filas.
 
