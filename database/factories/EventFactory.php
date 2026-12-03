@@ -16,7 +16,7 @@ class EventFactory extends Factory
             'event_date' => fake()->date(),
             'contact_email' => fake()->safeEmail(),
             'body_text' => '<p>Por su participación en el evento.</p>',
-            'template' => null,
+            'template_id' => null,
             'footer_dark' => true,
             'kind' => EventKind::Certificate,
             'auto_send' => false,

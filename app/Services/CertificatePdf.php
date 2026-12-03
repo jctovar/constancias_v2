@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Certificate;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
@@ -24,7 +25,7 @@ class CertificatePdf
         $certificateText = trim((string) ($certificate->custom_text ?? ''));
         $text = $certificateText !== '' ? $certificateText : $eventText;
 
-        $template = $event->template ?: 'estandar.jpg';
+        $template = $event->template?->file ?: 'templates/estandar.jpg';
 
         $color = $event->footer_dark ? '#000000' : '#ffffff';
 
@@ -42,14 +43,17 @@ class CertificatePdf
 
         $publicUrl = $this->publicUrl($certificate);
 
-        $templatePath = storage_path('app/templates/'.$template);
+        $templatePath = Storage::disk('public')->path($template);
+
+        if (! is_file($templatePath)) {
+            $templatePath = Storage::disk('public')->path('templates/estandar.jpg');
+        }
 
         $html = view('certificate.pdf', [
             'label' => $label,
             'username' => $username,
             'text' => $text,
             'color' => $color,
-            'template' => $template,
             'templatePath' => $templatePath,
             'signers' => $signers,
             'date' => $date,

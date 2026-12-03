@@ -4,6 +4,7 @@ namespace App\Legacy;
 
 use App\Enums\EventKind;
 use App\Enums\Role;
+use App\Models\Template;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -34,6 +35,9 @@ class LegacyImporter
 
     /** @var array<int, int> */
     private array $signerIds = [];
+
+    /** @var array<string, int> filename => template id */
+    private array $templateIds = [];
 
     private int $adminId;
 
@@ -124,6 +128,10 @@ class LegacyImporter
     {
         $unknownOwner = 0;
 
+        foreach ($this->legacy->table('events')->whereNotNull('event_template')->where('event_template', '!=', '')->distinct()->pluck('event_template') as $filename) {
+            $this->templateId($filename);
+        }
+
         foreach ($this->legacy->table('events')->orderBy('event_id')->get()->chunk(self::CHUNK) as $chunk) {
             $rows = [];
             foreach ($chunk as $e) {
@@ -142,7 +150,7 @@ class LegacyImporter
                     'event_date' => $e->event_date,
                     'contact_email' => $this->nullIfEmpty($e->event_email),
                     'body_text' => $e->event_text,
-                    'template' => $this->nullIfEmpty($e->event_template),
+                    'template_id' => $this->templateId($e->event_template),
                     'footer_dark' => (int) $e->event_footer === 1,
                     'kind' => $kind->value,
                     'auto_send' => $e->event_send === 'Envio programado',
@@ -151,7 +159,7 @@ class LegacyImporter
                 ];
             }
 
-            DB::table('events')->upsert($rows, ['legacy_id'], ['user_id', 'name', 'event_date', 'contact_email', 'body_text', 'template', 'footer_dark', 'kind', 'auto_send', 'updated_at']);
+            DB::table('events')->upsert($rows, ['legacy_id'], ['user_id', 'name', 'event_date', 'contact_email', 'body_text', 'template_id', 'footer_dark', 'kind', 'auto_send', 'updated_at']);
         }
 
         $this->eventIds = DB::table('events')->where('legacy_id', '>', 0)->pluck('id', 'legacy_id')->all();
@@ -359,6 +367,29 @@ class LegacyImporter
         $value = trim((string) $value);
 
         return $value === '' ? null : $value;
+    }
+
+    private function templateId(?string $filename): ?int
+    {
+        $filename = trim((string) $filename);
+
+        if ($filename === '') {
+            return null;
+        }
+
+        if (array_key_exists($filename, $this->templateIds)) {
+            return $this->templateIds[$filename];
+        }
+
+        $template = Template::firstOrCreate(
+            ['file' => 'templates/'.$filename],
+            [
+                'name' => Str::of($filename)->beforeLast('.')->replace(['-', '_'], ' ')->title()->toString(),
+                'is_active' => true,
+            ],
+        );
+
+        return $this->templateIds[$filename] = $template->id;
     }
 
     private function date(?string $value): string

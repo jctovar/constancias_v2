@@ -169,13 +169,13 @@ it('maps event fields and applies defaults', function () {
         ->and($a->kind)->toBe(EventKind::Recognition)
         ->and($a->footer_dark)->toBeFalse()
         ->and($a->auto_send)->toBeTrue()
-        ->and($a->template)->toBe('rosa.png')
+        ->and($a->template->file)->toBe('templates/rosa.png')
         ->and($a->user->legacy_id)->toBe(8);
 
     $b = Event::where('legacy_id', 2)->first();
     expect($b->kind)->toBe(EventKind::Certificate)
         ->and($b->footer_dark)->toBeTrue()
-        ->and($b->template)->toBeNull()
+        ->and($b->template_id)->toBeNull()
         ->and($b->contact_email)->toBeNull()
         ->and($b->auto_send)->toBeFalse();
 });

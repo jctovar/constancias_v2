@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['user_id', 'name', 'event_date', 'contact_email', 'body_text', 'template', 'footer_dark', 'kind', 'auto_send', 'legacy_id'])]
+#[Fillable(['user_id', 'name', 'event_date', 'contact_email', 'body_text', 'template_id', 'footer_dark', 'kind', 'auto_send', 'legacy_id'])]
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
@@ -30,6 +30,11 @@ class Event extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(Template::class);
     }
 
     public function signers(): BelongsToMany

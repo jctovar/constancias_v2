@@ -29,7 +29,7 @@ it('malformed folio returns 404 same body as unknown', function () {
 });
 
 it('event without template uses estandar', function () {
-    $event = Event::factory()->create(['template' => null]);
+    $event = Event::factory()->create(['template_id' => null]);
     $cert = Certificate::factory()->for($event)->create();
 
     $bytes = app(CertificatePdf::class)->render($cert);

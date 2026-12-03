@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Certificate;
 use App\Models\Event;
-use Illuminate\Support\Str;
 
 class ParticipantCsvImporter
 {
@@ -33,7 +32,7 @@ class ParticipantCsvImporter
             $raw = mb_convert_encoding($raw, 'UTF-8', $detected ?: 'ISO-8859-1');
         }
 
-        $parsed = new ParsedCsv();
+        $parsed = new ParsedCsv;
 
         $stream = fopen('php://temp', 'r+');
         fwrite($stream, $raw);
@@ -70,7 +69,7 @@ class ParticipantCsvImporter
                 continue;
             }
 
-            $key = mb_strtolower($name) . '|' . mb_strtolower($email) . '|' . ($customText ?? '');
+            $key = mb_strtolower($name).'|'.mb_strtolower($email).'|'.($customText ?? '');
             if (isset($seen[$key])) {
                 $parsed->errors[$line] = 'Fila duplicada (nombre, correo y texto iguales)';
 

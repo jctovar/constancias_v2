@@ -8,6 +8,7 @@ use App\Filament\Resources\EventResource\Pages\CreateEvent;
 use App\Filament\Resources\EventResource\Pages\EditEvent;
 use App\Filament\Resources\EventResource\Pages\ListEvents;
 use App\Models\Event;
+use App\Models\Template;
 use App\Models\User;
 use App\Services\CertificateDispatcher;
 use App\Services\ParticipantCsvImporter;
@@ -24,14 +25,14 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
-use SplFileInfo;
 
 class EventResource extends Resource
 {
@@ -107,11 +108,17 @@ class EventResource extends Resource
                         ->label('Texto de la constancia')
                         ->columnSpanFull()
                         ->dehydrateStateUsing(fn ($state): string => $state ?? ''),
-                    Select::make('template')
+                    Select::make('template_id')
                         ->label('Plantilla')
-                        ->options(static::templateOptions())
+                        ->relationship('template', 'name', fn (Builder $query) => $query->where('is_active', true))
                         ->searchable()
+                        ->preload()
+                        ->live()
                         ->nullable(),
+                    View::make('filament.components.template-preview')
+                        ->viewData(fn (Get $get): array => [
+                            'template' => $get('template_id') ? Template::find($get('template_id')) : null,
+                        ]),
                 ]),
 
             Section::make('Configuración')
@@ -238,20 +245,5 @@ class EventResource extends Resource
             'create' => CreateEvent::route('/create'),
             'edit' => EditEvent::route('/{record}/edit'),
         ];
-    }
-
-    /** @return array<string, string> */
-    private static function templateOptions(): array
-    {
-        $directory = storage_path('app/templates');
-
-        if (! is_dir($directory)) {
-            return [];
-        }
-
-        return collect(File::files($directory))
-            ->filter(fn (SplFileInfo $file): bool => in_array(strtolower($file->getExtension()), ['jpg', 'jpeg', 'png', 'webp'], true))
-            ->mapWithKeys(fn (SplFileInfo $file): array => [$file->getFilename() => $file->getFilename()])
-            ->all();
     }
 }
