@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Plantilla de fondo de una constancia. `file` es la ruta relativa dentro del
+ * disco `public` (p. ej. `templates/estandar.jpg`). Solo las activas se
+ * ofrecen al crear un evento.
+ */
 #[Fillable(['name', 'file', 'is_active'])]
 class Template extends Model
 {

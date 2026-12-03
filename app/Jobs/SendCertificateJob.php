@@ -13,6 +13,11 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Mail;
 
+/**
+ * Genera el PDF de la constancia y lo envía por correo, actualizando el
+ * historial de entrega. Es idempotente: si la entrega ya está en Sent, no
+ * reenvía. Los reintentos (3, con backoff 60/300 s) los controla la cola.
+ */
 class SendCertificateJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -27,6 +32,7 @@ class SendCertificateJob implements ShouldQueue
     {
         $delivery = CertificateDelivery::with('certificate.event')->findOrFail($this->deliveryId);
 
+        // Idempotencia: un job reencolado no debe volver a enviar un correo ya entregado.
         if ($delivery->status === DeliveryStatus::Sent) {
             return;
         }
@@ -46,6 +52,10 @@ class SendCertificateJob implements ShouldQueue
         ]);
     }
 
+    /**
+     * Se invoca cuando la cola agota los reintentos: marca la entrega como
+     * Failed y guarda el mensaje de error para diagnóstico.
+     */
     public function failed(\Throwable $exception): void
     {
         $delivery = CertificateDelivery::find($this->deliveryId);

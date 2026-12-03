@@ -6,6 +6,10 @@ use Filament\Actions\Action;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Illuminate\Contracts\Support\Htmlable;
 
+/**
+ * Inicio de sesión personalizado: layout de dos columnas con hero en colores
+ * pastel (referencia al login de /sup) y textos en español.
+ */
 class Login extends BaseLogin
 {
     protected static string $layout = 'components.layout.login';

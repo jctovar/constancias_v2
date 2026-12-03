@@ -6,6 +6,10 @@ use App\Filament\Widgets\Concerns\ScopesDashboardToUser;
 use App\Models\Event;
 use Filament\Widgets\ChartWidget;
 
+/**
+ * Barras con la cantidad de eventos por mes (según `event_date`) en los
+ * últimos 12 meses.
+ */
 class EventsPerMonthChart extends ChartWidget
 {
     use ScopesDashboardToUser;

@@ -7,6 +7,10 @@ use App\Models\Event;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
+/**
+ * Comparte el alcance por usuario entre los widgets del panel de control:
+ * un usuario regular solo ve datos de sus propios eventos; el admin lo ve todo.
+ */
 trait ScopesDashboardToUser
 {
     protected function isAdmin(): bool

@@ -7,6 +7,10 @@ use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 
+/**
+ * Columnas exportadas a CSV/XLSX de lo que se ve en la tabla de Constancias.
+ * Se usa desde `ExportAction`/`ExportBulkAction` del `CertificateResource`.
+ */
 class CertificateExporter extends Exporter
 {
     protected static ?string $model = Certificate::class;

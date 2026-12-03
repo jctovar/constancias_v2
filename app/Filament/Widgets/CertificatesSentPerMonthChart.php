@@ -7,6 +7,10 @@ use App\Filament\Widgets\Concerns\ScopesDashboardToUser;
 use App\Models\CertificateDelivery;
 use Filament\Widgets\ChartWidget;
 
+/**
+ * Línea temporal de constancias enviadas en los últimos 12 meses (por fecha
+ * de envío `sent_at`).
+ */
 class CertificatesSentPerMonthChart extends ChartWidget
 {
     use ScopesDashboardToUser;

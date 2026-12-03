@@ -7,6 +7,10 @@ use App\Filament\Widgets\Concerns\ScopesDashboardToUser;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
+/**
+ * Tarjetas resumen: constancias totales, enviadas, pendientes y eventos,
+ * siempre acotadas a los datos que el usuario puede ver.
+ */
 class StatsOverview extends StatsOverviewWidget
 {
     use ScopesDashboardToUser;

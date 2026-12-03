@@ -7,6 +7,10 @@ use App\Filament\Widgets\Concerns\ScopesDashboardToUser;
 use App\Models\Certificate;
 use Filament\Widgets\ChartWidget;
 
+/**
+ * Dona con la distribución de constancias por tipo de evento
+ * (Constancia / Reconocimiento / Titulación).
+ */
 class CertificatesByKindChart extends ChartWidget
 {
     use ScopesDashboardToUser;

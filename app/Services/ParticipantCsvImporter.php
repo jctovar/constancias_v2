@@ -5,8 +5,20 @@ namespace App\Services;
 use App\Models\Certificate;
 use App\Models\Event;
 
+/**
+ * Lee y valida el CSV de participantes del sistema viejo.
+ *
+ * Formato esperado por fila: `nombre, correo, texto_alternativo` (las dos
+ * primeras obligatorias; el texto alternativo puede omitirse). Acepta UTF-8
+ * (con o sin BOM) y Latin-1/Windows-1252, ignorando las líneas en blanco.
+ */
 class ParticipantCsvImporter
 {
+    /**
+     * Parsea el archivo y devuelve las filas válidas junto con los errores
+     * (indexados por número de línea). Lanza RuntimeException si el archivo
+     * excede `constancias.csv_max_kb`.
+     */
     public function parse(string $path): ParsedCsv
     {
         if (! is_file($path) || ! is_readable($path)) {
@@ -90,6 +102,10 @@ class ParticipantCsvImporter
         return $parsed;
     }
 
+    /**
+     * Crea una constancia por fila, omitiendo las que ya existen exactamente
+     * en el evento (mismo nombre, correo y texto). Devuelve cuántas se crearon.
+     */
     public function import(Event $event, ParsedCsv $csv): int
     {
         $created = 0;

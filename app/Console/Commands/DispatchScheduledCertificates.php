@@ -7,6 +7,11 @@ use App\Models\Certificate;
 use App\Services\CertificateDispatcher;
 use Illuminate\Console\Command;
 
+/**
+ * Encola las constancias de eventos con `auto_send` que aún no tienen una
+ * entrega en estado Sent. Se ejecuta cada 5 minutos vía el scheduler
+ * (`routes/console.php`). `--limit` acota cuántas se encolan por pasada.
+ */
 class DispatchScheduledCertificates extends Command
 {
     protected $signature = 'constancias:dispatch-scheduled {--limit=50}';

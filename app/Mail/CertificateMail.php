@@ -11,6 +11,10 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
+/**
+ * Correo de entrega de constancia: texto institucional + PDF adjunto
+ * (`{folio}.pdf`). El remitente y el BCC son la cuenta institucional.
+ */
 class CertificateMail extends Mailable
 {
     use Queueable, SerializesModels;

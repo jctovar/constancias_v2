@@ -9,8 +9,14 @@ use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
 
+/**
+ * Genera el PDF de una constancia con mPDF: fondo (plantilla), textos,
+ * firmantes, QR de verificación y metadatos. La salida es un string binario
+ * (S) listo para descargar, adjuntar a correo o devolver en HTTP.
+ */
 class CertificatePdf
 {
+    /** Renderiza la constancia y devuelve los bytes del PDF. */
     public function render(Certificate $certificate): string
     {
         // mPDF necesita más memoria que el límite por defecto (128M) al procesar
@@ -127,6 +133,7 @@ class CertificatePdf
         return $mpdf->Output('', 'S');
     }
 
+    /** URL pública (base configurable) que se codifica en el QR del PDF. */
     public function publicUrl(Certificate $certificate): string
     {
         return rtrim((string) config('constancias.public_base_url'), '/').'/certificate/pdf/'.$certificate->folio;
