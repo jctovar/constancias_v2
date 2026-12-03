@@ -166,7 +166,7 @@
 - [x] **Step 1:** Con el acceso SSH que dará el usuario, verificar PHP 8.4, extensiones (mbstring, gd, intl, pdo_mysql), MySQL y servidor web.
 - [x] **Step 2:** Crear base y usuario en el MySQL de momai; desplegar por `git pull` + `composer install --no-dev` + `php artisan migrate --force` + `optimize`.
 - [x] **Step 3:** Configurar cola (`queue:work` vía systemd), cron del scheduler y HTTPS. Documentar en `docs/deploy.md`.
-- [x] **Step 4:** Verificar: login, un PDF por folio, worker vivo. Commit `docs: deployment`. (Correo real por SMTP pendiente de credenciales.)
+- [x] **Step 4:** Verificar: login, un PDF por folio, un correo real (SMTP Gmail institucional), worker vivo. Commit `docs: deployment`.
 
 ### Task 11: Ensayo y corte de migración
 

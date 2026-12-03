@@ -51,13 +51,28 @@ Crontab de root:
 
 Ejecuta `constancias:dispatch-scheduled` cada 5 minutos (definido en `routes/console.php`).
 
+## Correo (SMTP)
+
+Envía a través del relay Gmail institucional (mismo patrón que `/tramites/`):
+
+```
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtps
+MAIL_HOST=smtp.googlemail.com
+MAIL_PORT=465
+MAIL_USERNAME=constancias@iztacala.unam.mx
+MAIL_PASSWORD=… (app password, en .env)
+MAIL_FROM_ADDRESS="constancias@iztacala.unam.mx"
+MAIL_FROM_NAME="Constancias de la FES Iztacala"
+```
+
+Verificado con envío real (correo de prueba y `CertificateMail` con PDF adjunto).
+
 ## Pendientes antes del corte
 
-1. **SMTP**: `MAIL_*` en `.env` apunta a `log`; configurar el relay real de la FES
-   y probar con Mailpit/un buzón de prueba.
-2. **Dominio de los QR**: `CONSTANCIAS_PUBLIC_BASE_URL` hoy es
+1. **Dominio de los QR**: `CONSTANCIAS_PUBLIC_BASE_URL` hoy es
    `https://momai.iztacala.unam.mx/constancias`; los QR ya impresos usan el dominio
    viejo (`idril.iztacala.unam.mx/constancias`). Hay que definir el definitivo.
-3. **Plantillas heredadas**: las plantillas personalizadas del sistema viejo
+2. **Plantillas heredadas**: las plantillas personalizadas del sistema viejo
    (`ee8ca-constancia2.jpg`, `rosa.png`, …) no están en `storage/app/public/templates`;
    copiarlas del viejo para conservar el diseño original de esas constancias.
