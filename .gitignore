@@ -35,3 +35,9 @@ Thumbs.db
 # Datos personales del sistema viejo: nunca al repo
 /docs/*.sql
 *.sql
+
+# Cachés en tiempo de ejecución (no versionar)
+/storage/app/mpdf
+/storage/framework/views
+/storage/framework/cache
+/storage/framework/sessions
