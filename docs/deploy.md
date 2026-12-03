@@ -68,11 +68,17 @@ MAIL_FROM_NAME="Constancias de la FES Iztacala"
 
 Verificado con envío real (correo de prueba y `CertificateMail` con PDF adjunto).
 
+## Plantillas heredadas
+
+- Copiadas desde `idril` (`/var/www/idril.iztacala.unam.mx/constancias/public/images`):
+  `rosa.png`, `jornadas2.jpeg`, `constancia1.png`, `constancia_alicia.png`
+  (además de las 4 canónicas). Versionadas en el repo.
+- 19 plantillas personalizadas (`*constancia2.jpg`, `*constancia-1-.png`, `normal.png`)
+  **ya no existen** en el viejo; los eventos que las usan caen al fondo estándar
+  (`estandar.jpg`). 57 eventos conservan su diseño original, 19 usan el estándar.
+
 ## Pendientes antes del corte
 
 1. **Dominio de los QR**: `CONSTANCIAS_PUBLIC_BASE_URL` hoy es
    `https://momai.iztacala.unam.mx/constancias`; los QR ya impresos usan el dominio
    viejo (`idril.iztacala.unam.mx/constancias`). Hay que definir el definitivo.
-2. **Plantillas heredadas**: las plantillas personalizadas del sistema viejo
-   (`ee8ca-constancia2.jpg`, `rosa.png`, …) no están en `storage/app/public/templates`;
-   copiarlas del viejo para conservar el diseño original de esas constancias.
